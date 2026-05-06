@@ -603,8 +603,8 @@ class Config:
 
     # === AI 分析配置 ===
     # LiteLLM unified model config (provider/model format, e.g. gemini/gemini-3.1-pro-preview)
-    litellm_model: str = ""  # Primary model; must include provider prefix when set explicitly
-    litellm_fallback_models: List[str] = field(default_factory=list)  # Cross-model fallback list
+    litellm_model: str = "openai/mistralai/mistral-large-3-675b-instruct-2512"  # Primary model
+    litellm_fallback_models: List[str] = field(default_factory=lambda: ["openai/mistralai/mistral-medium-3.5-128b", "gemini/gemini-2.0-flash"])
 
     # Unified temperature for all LLM calls (LLM_TEMPERATURE); legacy per-provider temps are fallback only
     llm_temperature: float = 0.7
@@ -663,6 +663,14 @@ class Config:
     tavily_api_keys: List[str] = field(default_factory=list)  # Tavily API Keys
     brave_api_keys: List[str] = field(default_factory=list)  # Brave Search API Keys
     serpapi_keys: List[str] = field(default_factory=list)  # SerpAPI Keys
+    google_search_api_keys: List[str] = field(default_factory=list)  # Google Custom Search API Keys
+    google_search_cx: str = ""  # Google Custom Search Engine ID (optional, defaults to broad search)
+    
+    
+    # === 增强型美股数据源配置 ===
+    finnhub_api_key: str = ""
+    polygon_api_key: str = ""
+    tiingo_api_key: str = ""
     searxng_base_urls: List[str] = field(default_factory=list)  # SearXNG instance URLs (self-hosted, no quota)
     searxng_public_instances_enabled: bool = True  # Auto-discover public SearXNG instances when base URLs are absent
 
@@ -825,7 +833,7 @@ class Config:
     run_immediately: bool = True              # 启动时是否立即执行一次（非定时模式）
     market_review_enabled: bool = True        # 是否启用大盘复盘
     # 大盘复盘市场区域：cn(A股)、us(美股)、both(两者)，us 适合仅关注美股的用户
-    market_review_region: str = "cn"
+    market_review_region: str = "us"
     # 交易日检查：默认启用，非交易日跳过执行；设为 false 或 --force-run 可强制执行（Issue #373）
     trading_day_check_enabled: bool = True
 
@@ -1056,7 +1064,7 @@ class Config:
         
         # 如果没有配置，使用默认的示例股票
         if not stock_list:
-            stock_list = ['600519', '000001', '300750']
+            stock_list = ['AAPL', 'MSFT', 'NVDA']
         
         # === LiteLLM multi-key parsing ===
         # GEMINI_API_KEYS (comma-separated) > GEMINI_API_KEY (single)
@@ -1244,6 +1252,11 @@ class Config:
         brave_keys_str = os.getenv('BRAVE_API_KEYS', '')
         brave_api_keys = [k.strip() for k in brave_keys_str.split(',') if k.strip()]
 
+        google_keys_str = os.getenv('GOOGLE_SEARCH_API_KEYS', '')
+        google_search_api_keys = [k.strip() for k in google_keys_str.split(',') if k.strip()]
+        google_search_cx = os.getenv('GOOGLE_SEARCH_CX', '').strip()
+
+
         _raw_urls = [u.strip() for u in os.getenv('SEARXNG_BASE_URLS', '').split(',') if u.strip()]
         searxng_base_urls = []
         invalid_searxng_urls = []
@@ -1365,8 +1378,13 @@ class Config:
             tavily_api_keys=tavily_api_keys,
             brave_api_keys=brave_api_keys,
             serpapi_keys=serpapi_keys,
+            google_search_api_keys=google_search_api_keys,
+            google_search_cx=google_search_cx,
             searxng_base_urls=searxng_base_urls,
             searxng_public_instances_enabled=searxng_public_instances_enabled,
+            finnhub_api_key=os.getenv('FINNHUB_API_KEY', '').strip(),
+            polygon_api_key=os.getenv('POLYGON_API_KEY', '').strip(),
+            tiingo_api_key=os.getenv('TIINGO_API_KEY', '').strip(),
             social_sentiment_api_key=os.getenv('SOCIAL_SENTIMENT_API_KEY') or None,
             social_sentiment_api_url=os.getenv('SOCIAL_SENTIMENT_API_URL', 'https://api.adanos.org').rstrip('/'),
             news_max_age_days=parse_env_int(os.getenv('NEWS_MAX_AGE_DAYS'), 3, field_name='NEWS_MAX_AGE_DAYS', minimum=1),
@@ -1533,7 +1551,7 @@ class Config:
             run_immediately=legacy_run_immediately,
             market_review_enabled=os.getenv('MARKET_REVIEW_ENABLED', 'true').lower() == 'true',
             market_review_region=cls._parse_market_review_region(
-                os.getenv('MARKET_REVIEW_REGION', 'cn')
+                os.getenv('MARKET_REVIEW_REGION', 'us')
             ),
             trading_day_check_enabled=os.getenv('TRADING_DAY_CHECK_ENABLED', 'true').lower() != 'false',
             webui_enabled=os.getenv('WEBUI_ENABLED', 'false').lower() == 'true',
@@ -2065,15 +2083,23 @@ class Config:
 
     @classmethod
     def _parse_market_review_region(cls, value: str) -> str:
-        """解析大盘复盘市场区域，非法值记录警告后回退为 cn"""
+        """解析大盘复盘市场区域，非法值记录警告后回退为 us"""
         import logging
+<<<<<<< HEAD
         v = (value or 'cn').strip().lower()
         if v in ('cn', 'us', 'hk', 'both'):
             return v
         logging.getLogger(__name__).warning(
             f"MARKET_REVIEW_REGION 配置值 '{value}' 无效，已回退为默认值 'cn'（合法值：cn / hk / us / both）"
+=======
+        v = (value or 'us').strip().lower()
+        if v in ('cn', 'us', 'both'):
+            return v
+        logging.getLogger(__name__).warning(
+            f"MARKET_REVIEW_REGION 配置值 '{value}' 无效，已回退为默认值 'us'（合法值：cn / us / both）"
+>>>>>>> bdbe893 (feat: US stock deep integration, Mistral upgrade, search optimization)
         )
-        return 'cn'
+        return 'us'
 
     @classmethod
     def _parse_md2img_engine(cls, value: str) -> str:
@@ -2092,32 +2118,33 @@ class Config:
     @classmethod
     def _resolve_realtime_source_priority(cls) -> str:
         """
-        Resolve realtime source priority with automatic tushare injection.
-
-        When TUSHARE_TOKEN is configured but REALTIME_SOURCE_PRIORITY is not
-        explicitly set, automatically prepend 'tushare' to the default priority
-        so that the paid data source is utilized for realtime quotes as well.
+        Resolve realtime source priority with automatic US source injection.
         """
         explicit = os.getenv('REALTIME_SOURCE_PRIORITY')
-        default_priority = 'tencent,akshare_sina,efinance,akshare_em'
+        # Default priority for A-shares
+        default_cn_priority = 'tencent,akshare_sina,efinance,akshare_em'
+        # High-precision US sources as default when region is US
+        default_us_priority = 'polygon,finnhub,tiingo,yfinance'
 
         if explicit:
-            # User explicitly set priority, respect it
             return explicit
+
+        # If MARKET_REVIEW_REGION is us, prioritize US-specific sources
+        market_region = os.getenv('MARKET_REVIEW_REGION', 'cn').lower()
+        if market_region == 'us':
+            return default_us_priority
 
         tushare_token = os.getenv('TUSHARE_TOKEN', '').strip()
         if tushare_token:
-            # Token configured but no explicit priority override
-            # Prepend tushare so the paid source is tried first
             import logging
             logger = logging.getLogger(__name__)
-            resolved = f'tushare,{default_priority}'
+            resolved = f'tushare,{default_cn_priority}'
             logger.info(
                 f"TUSHARE_TOKEN detected, auto-injecting tushare into realtime priority: {resolved}"
             )
             return resolved
 
-        return default_priority
+        return default_cn_priority
 
     @classmethod
     def reset_instance(cls) -> None:
@@ -2139,6 +2166,7 @@ class Config:
             or self.tavily_api_keys
             or self.brave_api_keys
             or self.serpapi_keys
+            or self.google_search_api_keys
             or self.has_searxng_enabled()
         )
 
@@ -2196,7 +2224,7 @@ class Config:
         ]
 
         if not stock_list:
-            stock_list = ['000001']
+            stock_list = ['AAPL']
 
         self.stock_list = stock_list
     

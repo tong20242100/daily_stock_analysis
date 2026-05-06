@@ -114,6 +114,8 @@ class StockAnalysisPipeline:
                 brave_keys=self.config.brave_api_keys,
                 serpapi_keys=self.config.serpapi_keys,
                 minimax_keys=self.config.minimax_api_keys,
+                google_search_keys=self.config.google_search_api_keys,
+                google_search_cx=self.config.google_search_cx,
                 searxng_base_urls=self.config.searxng_base_urls,
                 searxng_public_instances_enabled=self.config.searxng_public_instances_enabled,
                 news_max_age_days=self.config.news_max_age_days,
@@ -430,6 +432,20 @@ class StockAnalysisPipeline:
                             news_context = social_context
                 except Exception as e:
                     logger.warning(f"{stock_name}({code}) Social sentiment fetch failed: {e}")
+
+            # Step 4.6: US Market Intelligence (Finnhub & Tiingo)
+            if is_us_stock_code(code):
+                try:
+                    us_intel = self.fetcher_manager.get_us_fundamental_intelligence(code)
+                    if us_intel and us_intel.get("source"):
+                        us_intel_text = self._format_us_intel(us_intel, stock_name)
+                        if news_context:
+                            news_context = news_context + "\n\n" + us_intel_text
+                        else:
+                            news_context = us_intel_text
+                        logger.info(f"{stock_name}({code}) US intelligence integrated from {us_intel['source']}")
+                except Exception as e:
+                    logger.warning(f"{stock_name}({code}) US intelligence fetch failed: {e}")
 
             # Step 5: 获取分析上下文（技术面数据）
             self._emit_progress(58, f"{stock_name}：正在整理分析上下文")
@@ -857,8 +873,18 @@ class StockAnalysisPipeline:
             resolved_stock_name = result.name if result and result.name else stock_name
 
             # 保存新闻情报到数据库（Agent 工具结果仅用于 LLM 上下文，未持久化，Fixes #396）
-            # 使用 search_stock_news（与 Agent 工具调用逻辑一致），仅 1 次 API 调用，无额外延迟
-            if self.search_service is not None and self.search_service.is_available:
+            # 优化方案：仅针对异动个股（涨跌幅 > 3% 或 量比 > 1.5）进行新闻搜索，以节省 API 额度
+            should_search_news = False
+            if realtime_quote and (
+                abs(getattr(realtime_quote, 'change_pct', 0)) > 3.0 or
+                getattr(realtime_quote, 'volume_ratio', 0) > 1.5
+            ):
+                should_search_news = True
+            elif trend_result and getattr(trend_result, 'signal_score', 0) > 80:
+                should_search_news = True
+                should_search_news = True
+
+            if should_search_news and self.search_service is not None and self.search_service.is_available:
                 try:
                     news_response = self.search_service.search_stock_news(
                         stock_code=code,
@@ -1491,6 +1517,39 @@ class StockAnalysisPipeline:
             new_df = pd.DataFrame([new_row])
             df = pd.concat([df, new_df], ignore_index=True)
         return df
+
+    def _format_us_intel(self, intel: Dict[str, Any], name: str) -> str:
+        """格式化美股深度情报"""
+        lines = [f"### {name} 美股深度情报 (Finnhub & Tiingo)"]
+        
+        # 1. 分析师预期
+        recs = intel.get("analyst_recommendations")
+        if recs and isinstance(recs, list):
+            latest = recs[0]
+            lines.append(f"- **分析师评级**: 强烈买入({latest.get('strongBuy')}), 买入({latest.get('buy')}), 持有({latest.get('hold')}), 卖出({latest.get('sell')})")
+            
+        # 2. 内部人交易
+        insider = intel.get("insider_sentiment")
+        if insider and insider.get('data'):
+            sent = insider['data'][0] if isinstance(insider['data'], list) and len(insider['data']) > 0 else {}
+            mspr = sent.get('mspr', 0)
+            sentiment_label = "积极" if mspr > 0 else ("消极" if mspr < 0 else "中性")
+            lines.append(f"- **内部人情绪 (近3月)**: {sentiment_label} (MSPR: {mspr:.2f})")
+            
+        # 3. 带情感标签的新闻
+        news = intel.get("latest_news_with_sentiment")
+        if news:
+            lines.append("- **高质量快讯 (Tiingo)**:")
+            for item in news[:3]:
+                source = item.get('source', 'Unknown')
+                title = item.get('title', '')
+                # Tiingo news objects may have sentiment score
+                sentiment = item.get('sentiment', {})
+                score = sentiment.get('score', 0)
+                score_label = f" [情感得分: {score:.2f}]" if score != 0 else ""
+                lines.append(f"  * 【{source}】{title}{score_label}")
+                
+        return "\n".join(lines)
 
     def _build_context_snapshot(
         self,

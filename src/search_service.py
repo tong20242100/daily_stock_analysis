@@ -15,6 +15,9 @@ import logging
 import re
 import threading
 import time
+import sqlite3
+import json
+import os
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
@@ -119,8 +122,21 @@ class SearchResult:
         date_str = f" ({self.published_date})" if self.published_date else ""
         return f"【{self.source}】{self.title}{date_str}\n{self.snippet}"
 
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "title": self.title,
+            "snippet": self.snippet,
+            "url": self.url,
+            "source": self.source,
+            "published_date": self.published_date,
+        }
 
-@dataclass 
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> 'SearchResult':
+        return cls(**data)
+
+
+@dataclass
 class SearchResponse:
     """搜索响应"""
     query: str
@@ -129,16 +145,32 @@ class SearchResponse:
     success: bool = True
     error_message: Optional[str] = None
     search_time: float = 0.0  # 搜索耗时（秒）
-    
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "query": self.query,
+            "results": [r.to_dict() for r in self.results],
+            "provider": self.provider,
+            "success": self.success,
+            "error_message": self.error_message,
+            "search_time": self.search_time,
+        }
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> 'SearchResponse':
+        results_data = data.pop("results", [])
+        results = [SearchResult.from_dict(r) for r in results_data]
+        return cls(results=results, **data)
+
     def to_context(self, max_results: int = 5) -> str:
         """将搜索结果转换为可用于 AI 分析的上下文"""
         if not self.success or not self.results:
             return f"搜索 '{self.query}' 未找到相关结果。"
-        
+
         lines = [f"【{self.query} 搜索结果】（来源：{self.provider}）"]
         for i, result in enumerate(self.results[:max_results], 1):
             lines.append(f"\n{i}. {result.to_text()}")
-        
+
         return "\n".join(lines)
 
 
@@ -241,6 +273,7 @@ class BaseSearchProvider(ABC):
                 logger.info(f"[{self._name}] 搜索 '{query}' 成功，返回 {len(response.results)} 条结果，耗时 {response.search_time:.2f}s")
             else:
                 self._record_error(api_key)
+                logger.warning(f"[{self._name}] 搜索 '{query}' 失败: {response.error_message}")
 
             return response
 
@@ -597,12 +630,12 @@ class SerpAPISearchProvider(BaseSearchProvider):
                 link = rq.get('link', '')
                 
                 if question and snippet:
-                     results.append(SearchResult(
+                    results.append(SearchResult(
                         title=f"[相关问题] {question}",
                         snippet=snippet,
                         url=link,
                         source="Google Related Questions"
-                     ))
+                    ))
 
             # 4. 解析 Organic Results (自然搜索结果)
             organic_results = response.get('organic_results', [])
@@ -1684,6 +1717,158 @@ class BraveSearchProvider(BaseSearchProvider):
         )
 
 
+class GoogleUsageTracker:
+    """Track daily usage per Google Search API key (100 free requests/day limit)."""
+    USAGE_FILE = "data/google_search_usage.json"
+    MAX_PER_KEY = 90  # Safety threshold per key
+    
+    _lock = threading.Lock()
+    
+    @classmethod
+    def _get_usage_data(cls) -> Dict[str, Any]:
+        try:
+            if not os.path.exists(cls.USAGE_FILE):
+                return {}
+            with open(cls.USAGE_FILE, 'r') as f:
+                return json.load(f)
+        except Exception:
+            return {}
+
+    @classmethod
+    def can_request(cls, api_key: str) -> bool:
+        if not api_key:
+            return False
+        key_id = api_key[:12] # Use prefix as identifier
+        with cls._lock:
+            data = cls._get_usage_data()
+            today = date.today().isoformat()
+            
+            # Reset if date changed
+            if data.get('date') != today:
+                return True
+            
+            key_counts = data.get('counts', {})
+            # Backward compatibility with legacy 'count' field (global count)
+            if not key_counts and 'count' in data:
+                return data.get('count', 0) < cls.MAX_PER_KEY
+            return key_counts.get(key_id, 0) < cls.MAX_PER_KEY
+
+    @classmethod
+    def increment_count(cls, api_key: str):
+        if not api_key:
+            return
+        key_id = api_key[:12]
+        with cls._lock:
+            try:
+                os.makedirs(os.path.dirname(cls.USAGE_FILE), exist_ok=True)
+                data = cls._get_usage_data()
+                today = date.today().isoformat()
+                
+                if data.get('date') != today:
+                    data = {'date': today, 'counts': {key_id: 1}}
+                else:
+                    counts = data.get('counts', {})
+                    # Migration: if legacy 'count' exists but 'counts' doesn't, initialize it
+                    if not counts and 'count' in data:
+                        # We don't know which key the legacy count belonged to, so we just start fresh
+                        pass
+                    counts[key_id] = counts.get(key_id, 0) + 1
+                    data['counts'] = counts
+                    # Cleanup legacy field
+                    if 'count' in data:
+                        del data['count']
+                
+                with open(cls.USAGE_FILE, 'w') as f:
+                    json.dump(data, f)
+            except Exception as e:
+                logger.warning(f"Error updating Google usage for key {key_id}: {e}")
+
+
+class GoogleSearchProvider(BaseSearchProvider):
+    """
+    Google Custom Search JSON API provider.
+    Free tier: 100 requests/day.
+    """
+    
+    def __init__(self, api_keys: List[str], cx: str = ""):
+        super().__init__(api_keys, "Google")
+        self.cx = cx.strip()
+        self._keys = api_keys
+
+    @property
+    def is_available(self) -> bool:
+        if not self._api_keys or not self.cx:
+            return False
+        return any(GoogleUsageTracker.can_request(k) for k in self._api_keys)
+
+    def _get_next_key(self) -> Optional[str]:
+        """获取下一个可用的 API Key，同时检查每日限额。"""
+        with self._state_lock:
+            if not self._key_cycle:
+                return None
+            
+            for _ in range(len(self._api_keys)):
+                key = next(self._key_cycle)
+                # 同时检查错误计数和每日限额
+                if self._key_errors.get(key, 0) < 3 and GoogleUsageTracker.can_request(key):
+                    return key
+            return None
+
+    def _do_search(self, query: str, api_key: str, max_results: int, days: int = 7) -> SearchResponse:
+        # Extra safety check
+        if not GoogleUsageTracker.can_request(api_key):
+            return SearchResponse(query=query, results=[], provider=self.name, success=False, error_message="Daily quota reached for this key")
+
+        url = "https://www.googleapis.com/customsearch/v1"
+        params = {
+            "key": api_key,
+            "cx": self.cx,
+            "q": query,
+            "num": min(max_results, 10),
+        }
+        
+        start_time = time.time()
+        try:
+            response = _get_with_retry(url, headers={}, params=params, timeout=10)
+            
+            if response.status_code == 200:
+                GoogleUsageTracker.increment_count(api_key)
+                data = response.json()
+                search_results = []
+                for item in data.get("items", []):
+                    search_results.append(SearchResult(
+                        title=item.get("title", ""),
+                        snippet=item.get("snippet", ""),
+                        url=item.get("link", ""),
+                        source=item.get("displayLink", "Google"),
+                        published_date=None
+                    ))
+                
+                return SearchResponse(
+                    query=query,
+                    results=search_results,
+                    provider=self.name,
+                    search_time=time.time() - start_time
+                )
+            else:
+                # If error is quota-related, we might want to record it
+                return SearchResponse(
+                    query=query,
+                    results=[],
+                    provider=self.name,
+                    success=False,
+                    error_message=f"HTTP {response.status_code}: {response.text[:200]}"
+                )
+        except Exception as e:
+            return SearchResponse(
+                query=query,
+                results=[],
+                provider=self.name,
+                success=False,
+                error_message=str(e)
+            )
+
+
 class SearXNGSearchProvider(BaseSearchProvider):
     """
     SearXNG search engine (self-hosted, no quota).
@@ -2125,6 +2310,8 @@ class SearchService:
         brave_keys: Optional[List[str]] = None,
         serpapi_keys: Optional[List[str]] = None,
         minimax_keys: Optional[List[str]] = None,
+        google_search_keys: Optional[List[str]] = None,
+        google_search_cx: str = "",
         searxng_base_urls: Optional[List[str]] = None,
         searxng_public_instances_enabled: bool = True,
         news_max_age_days: int = 3,
@@ -2140,6 +2327,8 @@ class SearchService:
             brave_keys: Brave Search API Key 列表
             serpapi_keys: SerpAPI Key 列表
             minimax_keys: MiniMax API Key 列表
+            google_search_keys: Google Custom Search API Key 列表
+            google_search_cx: Google Custom Search Engine ID
             searxng_base_urls: SearXNG 实例地址列表（自建无配额兜底）
             searxng_public_instances_enabled: 未配置自建实例时，是否自动使用公共 SearXNG 实例
             news_max_age_days: 新闻最大时效（天）
@@ -2164,20 +2353,27 @@ class SearchService:
         )
 
         # 初始化搜索引擎（按优先级排序）
-        # 1. Bocha 优先（中文搜索优化，AI摘要）
+        
+        # 1. Google 优先（质量最高，每日 100 次免费）
+        if google_search_keys:
+            self._providers.append(GoogleSearchProvider(google_search_keys, cx=google_search_cx))
+            logger.info(f"已配置 Google 搜索，共 {len(google_search_keys)} 个 API Key")
+
+        # 2. Bocha（中文搜索优化，AI摘要）
         if bocha_keys:
             self._providers.append(BochaSearchProvider(bocha_keys))
             logger.info(f"已配置 Bocha 搜索，共 {len(bocha_keys)} 个 API Key")
 
-        # 2. Tavily（免费额度更多，每月 1000 次）
+        # 3. Tavily（免费额度更多，每月 1000 次）
         if tavily_keys:
             self._providers.append(TavilySearchProvider(tavily_keys))
             logger.info(f"已配置 Tavily 搜索，共 {len(tavily_keys)} 个 API Key")
 
-        # 3. Brave Search（隐私优先，全球覆盖）
+        # 4. Brave Search（隐私优先，全球覆盖）
         if brave_keys:
             self._providers.append(BraveSearchProvider(brave_keys))
             logger.info(f"已配置 Brave 搜索，共 {len(brave_keys)} 个 API Key")
+
 
         # 4. SerpAPI 作为备选（每月 100 次）
         if serpapi_keys:
@@ -2215,6 +2411,12 @@ class SearchService:
         self._cache_inflight: Dict[str, threading.Event] = {}
         # Default cache TTL in seconds (10 minutes)
         self._cache_ttl: int = 600
+        
+        # Disk cache initialization (24h default TTL)
+        self._disk_cache_path = "data/search_cache.db"
+        self._disk_cache_ttl = 86400  # 24 hours
+        self._init_disk_cache_db()
+        
         logger.info(
             "新闻时效策略已启用: profile=%s, profile_days=%s, NEWS_MAX_AGE_DAYS=%s, effective_window=%s",
             self.news_strategy_profile,
@@ -2248,6 +2450,57 @@ class SearchService:
         """判断是否为美股/美股指数代码。"""
         code = (stock_code or "").strip().upper()
         return bool(cls._US_STOCK_RE.match(code) or is_us_index_code(code))
+
+    def _init_disk_cache_db(self):
+        """Initialize SQLite database for disk caching."""
+        try:
+            os.makedirs(os.path.dirname(self._disk_cache_path), exist_ok=True)
+            with sqlite3.connect(self._disk_cache_path) as conn:
+                conn.execute("""
+                    CREATE TABLE IF NOT EXISTS search_cache (
+                        cache_key TEXT PRIMARY KEY,
+                        response_json TEXT,
+                        timestamp REAL
+                    )
+                """)
+                conn.execute("CREATE INDEX IF NOT EXISTS idx_timestamp ON search_cache(timestamp)")
+        except Exception as e:
+            logger.warning(f"Failed to initialize disk cache: {e}")
+
+    def _get_disk_cache(self, cache_key: str) -> Optional['SearchResponse']:
+        """Retrieve SearchResponse from disk cache if valid."""
+        try:
+            with sqlite3.connect(self._disk_cache_path) as conn:
+                cursor = conn.execute(
+                    "SELECT response_json, timestamp FROM search_cache WHERE cache_key = ?",
+                    (cache_key,)
+                )
+                row = cursor.fetchone()
+                if row:
+                    res_json, ts = row
+                    if time.time() - ts < self._disk_cache_ttl:
+                        data = json.loads(res_json)
+                        from src.search_service import SearchResponse
+                        return SearchResponse.from_dict(data)
+                    else:
+                        # Stale entry, cleanup
+                        conn.execute("DELETE FROM search_cache WHERE cache_key = ?", (cache_key,))
+        except Exception as e:
+            logger.warning(f"Failed to read disk cache: {e}")
+        return None
+
+    def _put_disk_cache(self, cache_key: str, response: 'SearchResponse'):
+        """Store SearchResponse into disk cache."""
+        try:
+            data = response.to_dict()
+            res_json = json.dumps(data)
+            with sqlite3.connect(self._disk_cache_path) as conn:
+                conn.execute(
+                    "INSERT OR REPLACE INTO search_cache (cache_key, response_json, timestamp) VALUES (?, ?, ?)",
+                    (cache_key, res_json, time.time())
+                )
+        except Exception as e:
+            logger.warning(f"Failed to write disk cache: {e}")
 
     @classmethod
     def _should_prefer_chinese_news(
@@ -2416,6 +2669,9 @@ class SearchService:
 
     def _put_cache(self, key: str, response: 'SearchResponse') -> None:
         """Store a successful SearchResponse in cache."""
+        # Also store in disk cache for persistence across sessions
+        self._put_disk_cache(key, response)
+
         with self._cache_lock:
             # Hard cap: evict oldest entries when cache exceeds limit
             _MAX_CACHE_SIZE = 500
@@ -2432,6 +2688,7 @@ class SearchService:
                     for k in oldest:
                         self._cache.pop(k, None)
             self._cache[key] = (time.time(), response)
+            logger.info(f"搜索结果已存入内存和磁盘缓存: {key}")
 
     def _effective_news_window_days(self) -> int:
         """Resolve effective news window from strategy profile and global max-age."""
@@ -2776,9 +3033,15 @@ class SearchService:
             max_results,
             search_days,
         )
+        # Try disk cache first (24h TTL)
+        disk_cached = self._get_disk_cache(cache_key)
+        if disk_cached is not None:
+            logger.info(f"使用磁盘缓存搜索结果: {stock_name}({stock_code})")
+            return disk_cached
+
         cached, cache_owner, cache_event = self._get_cached_or_reserve(cache_key)
         if cached is not None:
-            logger.info(f"使用缓存搜索结果: {stock_name}({stock_code})")
+            logger.info(f"使用内存缓存搜索结果: {stock_name}({stock_code})")
             return cached
 
         if not cache_owner and cache_event is not None:
@@ -3442,12 +3705,13 @@ def get_search_service() -> SearchService:
                     brave_keys=config.brave_api_keys,
                     serpapi_keys=config.serpapi_keys,
                     minimax_keys=config.minimax_api_keys,
+                    google_search_keys=config.google_search_api_keys,
+                    google_search_cx=config.google_search_cx,
                     searxng_base_urls=config.searxng_base_urls,
                     searxng_public_instances_enabled=config.searxng_public_instances_enabled,
                     news_max_age_days=config.news_max_age_days,
                     news_strategy_profile=getattr(config, "news_strategy_profile", "short"),
-                )
-    
+                )    
     return _search_service
 
 

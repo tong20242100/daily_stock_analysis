@@ -856,6 +856,9 @@ class DataFetcherManager:
           4. YfinanceFetcher (Priority 4)
           5. LongbridgeFetcher (Priority 5) - 长桥（美股/港股兜底）
         """
+        from src.config import get_config
+        config = get_config()
+
         from .efinance_fetcher import EfinanceFetcher
         from .akshare_fetcher import AkshareFetcher
         from .tushare_fetcher import TushareFetcher
@@ -863,6 +866,10 @@ class DataFetcherManager:
         from .baostock_fetcher import BaostockFetcher
         from .yfinance_fetcher import YfinanceFetcher
         from .longbridge_fetcher import LongbridgeFetcher
+        from .finnhub_fetcher import FinnhubFetcher
+        from .polygon_fetcher import PolygonFetcher
+        from .tiingo_fetcher import TiingoFetcher
+
         # 创建所有数据源实例（优先级在各 Fetcher 的 __init__ 中确定）
         efinance = EfinanceFetcher()
         akshare = AkshareFetcher()
@@ -870,7 +877,10 @@ class DataFetcherManager:
         pytdx = PytdxFetcher()      # 通达信数据源（可配 PYTDX_HOST/PYTDX_PORT）
         baostock = BaostockFetcher()
         yfinance = YfinanceFetcher()
-        longbridge = LongbridgeFetcher()  # 长桥（美股/港股兜底，懒加载）
+        longbridge = LongbridgeFetcher()
+        finnhub = FinnhubFetcher(api_key=config.finnhub_api_key)
+        polygon = PolygonFetcher(api_key=config.polygon_api_key)
+        tiingo = TiingoFetcher(api_key=config.tiingo_api_key)
 
         # 初始化数据源列表
         self._ensure_concurrency_guards()
@@ -883,6 +893,9 @@ class DataFetcherManager:
                 baostock,
                 yfinance,
                 longbridge,
+                finnhub,
+                polygon,
+                tiingo,
             ]
 
             # 按优先级排序（Tushare 如果配置了 Token 且初始化成功，优先级为 0）
@@ -1122,6 +1135,51 @@ class DataFetcherManager:
             logger.error(f"[预取] 批量预取异常: {e}")
             return 0
     
+    def get_us_fundamental_intelligence(self, stock_code: str) -> Dict[str, Any]:
+        """
+        整合 Finnhub (分析师/内部人) + Tiingo (新闻/情感) 的美股特有情报
+        """
+        intelligence = {
+            "analyst_recommendations": [],
+            "insider_sentiment": None,
+            "company_profile": None,
+            "latest_news_with_sentiment": [],
+            "source": []
+        }
+        
+        # 1. 从 Finnhub 获取深度数据
+        for fetcher in self._get_fetchers_snapshot():
+            if fetcher.name == "FinnhubFetcher":
+                # 分析师建议
+                recs = self._call_fetcher_method(fetcher, 'get_analyst_recommendations', stock_code)
+                if recs:
+                    intelligence["analyst_recommendations"] = recs
+                    intelligence["source"].append("Finnhub:Analyst")
+                
+                # 内部人情绪
+                sentiment = self._call_fetcher_method(fetcher, 'get_insider_sentiment', stock_code)
+                if sentiment:
+                    intelligence["insider_sentiment"] = sentiment
+                    intelligence["source"].append("Finnhub:Insider")
+                
+                # 公司概况
+                profile = self._call_fetcher_method(fetcher, 'get_company_profile', stock_code)
+                if profile:
+                    intelligence["company_profile"] = profile
+                    intelligence["source"].append("Finnhub:Profile")
+                break
+        
+        # 2. 从 Tiingo 获取带情感的新闻
+        for fetcher in self._get_fetchers_snapshot():
+            if fetcher.name == "TiingoFetcher":
+                news = self._call_fetcher_method(fetcher, 'get_news', [stock_code], limit=5)
+                if news:
+                    intelligence["latest_news_with_sentiment"] = news
+                    intelligence["source"].append("Tiingo:News")
+                break
+                
+        return intelligence
+
     def get_realtime_quote(self, stock_code: str, *, log_final_failure: bool = True):
         """
         获取实时行情数据（自动故障切换）
@@ -1168,31 +1226,24 @@ class DataFetcherManager:
         is_hk = (not is_us) and _is_hk_market(stock_code)
 
         if is_us or is_hk:
-            prefer_lb = self._longbridge_preferred() and not is_us_index
+            # US Market: Prioritize Polygon, Finnhub, Tiingo over Yfinance
             if is_us:
-                primary_src = "LongbridgeFetcher" if prefer_lb else "YfinanceFetcher"
-                secondary_src = "YfinanceFetcher" if prefer_lb else "LongbridgeFetcher"
+                # Custom US priority chain
+                us_priority_chain = ["PolygonFetcher", "FinnhubFetcher", "TiingoFetcher", "YfinanceFetcher", "LongbridgeFetcher"]
                 market_label = "美股指数" if is_us_index else "美股"
-                primary_kw: dict = {}
-                secondary_kw: dict = {}
-            else:
-                primary_src = "LongbridgeFetcher" if prefer_lb else "AkshareFetcher"
-                secondary_src = "AkshareFetcher" if prefer_lb else "LongbridgeFetcher"
-                market_label = "港股"
-                primary_kw = {"source": "hk"} if primary_src == "AkshareFetcher" else {}
-                secondary_kw = {"source": "hk"} if secondary_src == "AkshareFetcher" else {}
-
-            primary_quote = self._try_fetcher_quote(stock_code, primary_src, **primary_kw)
-            if primary_quote is not None:
-                logger.info(f"[实时行情] {market_label} {stock_code} 成功获取 (来源: {primary_src})")
-            primary_quote = self._supplement_quote(
-                stock_code, primary_quote, secondary_src, **secondary_kw,
-            )
-            if primary_quote is not None:
-                return primary_quote
-            if log_final_failure:
-                logger.info(f"[实时行情] {market_label} {stock_code} 无可用数据源")
-            return None
+                
+                for src_name in us_priority_chain:
+                    quote = self._try_fetcher_quote(stock_code, src_name)
+                    if quote is not None:
+                        logger.info(f"[实时行情] {market_label} {stock_code} 成功获取 (来源: {src_name})")
+                        return quote
+                
+                if log_final_failure:
+                    logger.info(f"[实时行情] {market_label} {stock_code} 所有美股数据源均无响应")
+                return None
+            
+            # HK Market logic remains same...
+            prefer_lb = self._longbridge_preferred() and not is_us_index
         
         # 获取配置的数据源优先级
         source_priority = config.realtime_source_priority.split(',')

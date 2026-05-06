@@ -44,11 +44,11 @@ US_PROFILE = MarketProfile(
     region="us",
     mood_index_code="SPX",
     news_queries=[
-        "美股 大盘",
-        "US stock market",
-        "S&P 500 NASDAQ",
+        "美股 大盘 复盘",
+        "美股 市场 走势 分析",
+        "标普500 纳斯达克 走势",
     ],
-    prompt_index_hint="分析标普500、纳斯达克、道指等各指数走势特点",
+    prompt_index_hint="分析标普500、纳斯达克、道指等主要指数的走势特点、关键支撑压力位及量价配合情况",
     has_market_stats=False,
     has_sector_rankings=False,
 )
