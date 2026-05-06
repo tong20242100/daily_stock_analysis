@@ -16,6 +16,15 @@
 /litellm_config.yaml
 /litellm_config.*.yaml
 
+!test_venv/
+.python-version
+
+# Influencer Analysis
+data/influencer_cache/
+reports/influencer/
+*.md.bak
+final_global_pro_report_trumoo.md
+
 # Python
 __pycache__/
 *.py[cod]

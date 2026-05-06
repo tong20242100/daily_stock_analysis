@@ -1,0 +1,77 @@
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0* Host www.googleapis.com:443 was resolved.
+* IPv6: 2404:6800:400b:c00c::5f, 2404:6800:400b:c00e::5f, 2404:6800:400b:c006::5f, 2404:6800:400b:c005::5f
+* IPv4: 172.217.211.95, 172.217.209.95, 142.251.119.95, 172.217.213.95, 142.251.169.95, 142.251.118.95, 142.251.24.95
+*   Trying [2404:6800:400b:c00c::5f]:443...
+* Connected to www.googleapis.com (2404:6800:400b:c00c::5f) port 443
+* ALPN: curl offers h2,http/1.1
+* (304) (OUT), TLS handshake, Client hello (1):
+} [323 bytes data]
+*  CAfile: /etc/ssl/cert.pem
+*  CApath: none
+* (304) (IN), TLS handshake, Server hello (2):
+{ [122 bytes data]
+* (304) (IN), TLS handshake, Unknown (8):
+{ [15 bytes data]
+* (304) (IN), TLS handshake, Certificate (11):
+{ [4209 bytes data]
+* (304) (IN), TLS handshake, CERT verify (15):
+{ [79 bytes data]
+* (304) (IN), TLS handshake, Finished (20):
+{ [52 bytes data]
+* (304) (OUT), TLS handshake, Finished (20):
+} [52 bytes data]
+* SSL connection using TLSv1.3 / AEAD-AES256-GCM-SHA384 / [blank] / UNDEF
+* ALPN: server accepted h2
+* Server certificate:
+*  subject: CN=upload.video.google.com
+*  start date: Apr  8 05:19:27 2026 GMT
+*  expire date: Jul  1 05:19:26 2026 GMT
+*  subjectAltName: host "www.googleapis.com" matched cert's "*.googleapis.com"
+*  issuer: C=US; O=Google Trust Services; CN=WR2
+*  SSL certificate verify ok.
+* using HTTP/2
+* [HTTP/2] [1] OPENED stream for https://www.googleapis.com/customsearch/v1?key=AIzaSyDaJV1Sh4f5K1xYRlV00yloUjLY6ktnOFs&cx=6241e74449d684860&q=test
+* [HTTP/2] [1] [:method: GET]
+* [HTTP/2] [1] [:scheme: https]
+* [HTTP/2] [1] [:authority: www.googleapis.com]
+* [HTTP/2] [1] [:path: /customsearch/v1?key=AIzaSyDaJV1Sh4f5K1xYRlV00yloUjLY6ktnOFs&cx=6241e74449d684860&q=test]
+* [HTTP/2] [1] [user-agent: curl/8.7.1]
+* [HTTP/2] [1] [accept: */*]
+> GET /customsearch/v1?key=AIzaSyDaJV1Sh4f5K1xYRlV00yloUjLY6ktnOFs&cx=6241e74449d684860&q=test HTTP/2
+> Host: www.googleapis.com
+> User-Agent: curl/8.7.1
+> Accept: */*
+> 
+* Request completely sent off
+< HTTP/2 403 
+< vary: X-Origin
+< vary: Referer
+< vary: Origin,Accept-Encoding
+< content-type: application/json; charset=UTF-8
+< date: Sat, 02 May 2026 14:25:27 GMT
+< server: ESF
+< x-xss-protection: 0
+< x-frame-options: SAMEORIGIN
+< x-content-type-options: nosniff
+< alt-svc: h3=":443"; ma=2592000,h3-29=":443"; ma=2592000
+< accept-ranges: none
+< 
+{ [339 bytes data]
+100   339    0   339    0     0   2810      0 --:--:-- --:--:-- --:--:--  2825
+* Connection #0 to host www.googleapis.com left intact
+{
+  "error": {
+    "code": 403,
+    "message": "This project does not have the access to Custom Search JSON API.",
+    "errors": [
+      {
+        "message": "This project does not have the access to Custom Search JSON API.",
+        "domain": "global",
+        "reason": "forbidden"
+      }
+    ],
+    "status": "PERMISSION_DENIED"
+  }
+}

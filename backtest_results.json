@@ -1,0 +1,421 @@
+[
+  {
+    "stock": "AMD",
+    "mentions": 1,
+    "buy_date": "2026-04-27",
+    "buy_price": 334.63,
+    "current_price": 355.26,
+    "return_pct": 6.17,
+    "days_held": 7,
+    "error": null
+  },
+  {
+    "stock": "AMZN",
+    "mentions": 1,
+    "buy_date": "2026-02-26",
+    "buy_price": 207.92,
+    "current_price": 273.55,
+    "return_pct": 31.57,
+    "days_held": 48,
+    "error": null
+  },
+  {
+    "stock": "AVGO",
+    "mentions": 1,
+    "buy_date": "2026-03-01",
+    "buy_price": 318.15,
+    "current_price": 427.36,
+    "return_pct": 34.33,
+    "days_held": 46,
+    "error": null
+  },
+  {
+    "stock": "BE",
+    "mentions": 4,
+    "buy_date": "2026-04-14",
+    "buy_price": 219.03,
+    "current_price": 295.25,
+    "return_pct": 34.8,
+    "days_held": 16,
+    "error": null
+  },
+  {
+    "stock": "BLK",
+    "mentions": 1,
+    "buy_date": "2026-03-08",
+    "buy_price": 957.67,
+    "current_price": 1048.91,
+    "return_pct": 9.53,
+    "days_held": 41,
+    "error": null
+  },
+  {
+    "stock": "BX",
+    "mentions": 1,
+    "buy_date": "2026-03-08",
+    "buy_price": 109.63,
+    "current_price": 122.72,
+    "return_pct": 11.94,
+    "days_held": 41,
+    "error": null
+  },
+  {
+    "stock": "COHR",
+    "mentions": 5,
+    "buy_date": "2026-03-03",
+    "buy_price": 280.81,
+    "current_price": 335.73,
+    "return_pct": 19.56,
+    "days_held": 45,
+    "error": null
+  },
+  {
+    "stock": "CRCA",
+    "mentions": 1,
+    "buy_date": "2025-11-15",
+    "buy_price": 41.26,
+    "current_price": 52.73,
+    "return_pct": 27.8,
+    "days_held": 116,
+    "error": null
+  },
+  {
+    "stock": "CRCG",
+    "mentions": 1,
+    "buy_date": "2026-05-05",
+    "buy_price": null,
+    "current_price": null,
+    "return_pct": null,
+    "error": "数据不足"
+  },
+  {
+    "stock": "CRCL",
+    "mentions": 4,
+    "buy_date": "2026-05-05",
+    "buy_price": null,
+    "current_price": null,
+    "return_pct": null,
+    "error": "数据不足"
+  },
+  {
+    "stock": "DRAM",
+    "mentions": 10,
+    "buy_date": "2026-05-05",
+    "buy_price": null,
+    "current_price": null,
+    "return_pct": null,
+    "error": "数据不足"
+  },
+  {
+    "stock": "EEY",
+    "mentions": 1,
+    "buy_date": "2026-02-21",
+    "buy_price": null,
+    "current_price": null,
+    "return_pct": null,
+    "error": "数据不足"
+  },
+  {
+    "stock": "ENS",
+    "mentions": 2,
+    "buy_date": "2026-04-15",
+    "buy_price": 194.0,
+    "current_price": 220.45,
+    "return_pct": 13.63,
+    "days_held": 15,
+    "error": null
+  },
+  {
+    "stock": "EOSE",
+    "mentions": 1,
+    "buy_date": "2025-11-11",
+    "buy_price": 18.52,
+    "current_price": 6.23,
+    "return_pct": -66.36,
+    "days_held": 120,
+    "error": null
+  },
+  {
+    "stock": "EWY",
+    "mentions": 12,
+    "buy_date": "2026-03-11",
+    "buy_price": 132.85,
+    "current_price": 173.47,
+    "return_pct": 30.58,
+    "days_held": 39,
+    "error": null
+  },
+  {
+    "stock": "FLNC",
+    "mentions": 3,
+    "buy_date": "2026-04-15",
+    "buy_price": 15.21,
+    "current_price": 12.69,
+    "return_pct": -16.57,
+    "days_held": 15,
+    "error": null
+  },
+  {
+    "stock": "GOOG",
+    "mentions": 3,
+    "buy_date": "2026-05-02",
+    "buy_price": 379.64,
+    "current_price": 384.27,
+    "return_pct": 1.22,
+    "days_held": 2,
+    "error": null
+  },
+  {
+    "stock": "GOOL",
+    "mentions": 1,
+    "buy_date": "2025-11-17",
+    "buy_price": null,
+    "current_price": null,
+    "return_pct": null,
+    "error": "数据不足"
+  },
+  {
+    "stock": "INTC",
+    "mentions": 1,
+    "buy_date": "2026-02-27",
+    "buy_price": 45.61,
+    "current_price": 108.15,
+    "return_pct": 137.12,
+    "days_held": 47,
+    "error": null
+  },
+  {
+    "stock": "INTL",
+    "mentions": 2,
+    "buy_date": "2026-02-19",
+    "buy_price": 30.24,
+    "current_price": 30.39,
+    "return_pct": 0.49,
+    "days_held": 53,
+    "error": null
+  },
+  {
+    "stock": "INTU",
+    "mentions": 1,
+    "buy_date": "2026-02-04",
+    "buy_price": 444.27,
+    "current_price": 398.32,
+    "return_pct": -10.34,
+    "days_held": 63,
+    "error": null
+  },
+  {
+    "stock": "KORU",
+    "mentions": 1,
+    "buy_date": "2026-02-27",
+    "buy_price": 629.81,
+    "current_price": 731.87,
+    "return_pct": 16.2,
+    "days_held": 47,
+    "error": null
+  },
+  {
+    "stock": "LITE",
+    "mentions": 5,
+    "buy_date": "2026-05-05",
+    "buy_price": null,
+    "current_price": null,
+    "return_pct": null,
+    "error": "数据不足"
+  },
+  {
+    "stock": "LNG",
+    "mentions": 1,
+    "buy_date": "2025-11-14",
+    "buy_price": 214.62,
+    "current_price": 269.52,
+    "return_pct": 25.58,
+    "days_held": 117,
+    "error": null
+  },
+  {
+    "stock": "LWLG",
+    "mentions": 6,
+    "buy_date": "2026-05-04",
+    "buy_price": 15.79,
+    "current_price": 16.72,
+    "return_pct": 5.89,
+    "days_held": 2,
+    "error": null
+  },
+  {
+    "stock": "META",
+    "mentions": 1,
+    "buy_date": "2026-04-25",
+    "buy_price": 678.62,
+    "current_price": 604.96,
+    "return_pct": -10.85,
+    "days_held": 7,
+    "error": null
+  },
+  {
+    "stock": "MRVL",
+    "mentions": 29,
+    "buy_date": "2026-05-05",
+    "buy_price": null,
+    "current_price": null,
+    "return_pct": null,
+    "error": "数据不足"
+  },
+  {
+    "stock": "MU",
+    "mentions": 9,
+    "buy_date": "2026-05-05",
+    "buy_price": null,
+    "current_price": null,
+    "return_pct": null,
+    "error": "数据不足"
+  },
+  {
+    "stock": "NVDA",
+    "mentions": 2,
+    "buy_date": "2026-02-27",
+    "buy_price": 177.18,
+    "current_price": 196.5,
+    "return_pct": 10.9,
+    "days_held": 47,
+    "error": null
+  },
+  {
+    "stock": "NVIDIA",
+    "mentions": 1,
+    "buy_date": "2026-03-01",
+    "buy_price": null,
+    "current_price": null,
+    "return_pct": null,
+    "error": "数据不足"
+  },
+  {
+    "stock": "OWL",
+    "mentions": 1,
+    "buy_date": "2026-03-08",
+    "buy_price": 9.81,
+    "current_price": 10.75,
+    "return_pct": 9.58,
+    "days_held": 41,
+    "error": null
+  },
+  {
+    "stock": "PFE",
+    "mentions": 1,
+    "buy_date": "2025-11-14",
+    "buy_price": 24.65,
+    "current_price": 26.45,
+    "return_pct": 7.31,
+    "days_held": 117,
+    "error": null
+  },
+  {
+    "stock": "SIVE",
+    "mentions": 1,
+    "buy_date": "2026-04-27",
+    "buy_price": null,
+    "current_price": null,
+    "return_pct": null,
+    "error": "数据不足"
+  },
+  {
+    "stock": "SK",
+    "mentions": 2,
+    "buy_date": "2026-03-01",
+    "buy_price": null,
+    "current_price": null,
+    "return_pct": null,
+    "error": "数据不足"
+  },
+  {
+    "stock": "SNDK",
+    "mentions": 1,
+    "buy_date": "2026-02-26",
+    "buy_price": 651.9,
+    "current_price": 1406.32,
+    "return_pct": 115.73,
+    "days_held": 48,
+    "error": null
+  },
+  {
+    "stock": "SNPS",
+    "mentions": 1,
+    "buy_date": "2025-12-02",
+    "buy_price": 449.35,
+    "current_price": 502.51,
+    "return_pct": 11.83,
+    "days_held": 106,
+    "error": null
+  },
+  {
+    "stock": "STX",
+    "mentions": 1,
+    "buy_date": "2026-04-29",
+    "buy_price": 643.3,
+    "current_price": 771.01,
+    "return_pct": 19.85,
+    "days_held": 5,
+    "error": null
+  },
+  {
+    "stock": "TEM",
+    "mentions": 3,
+    "buy_date": "2026-02-21",
+    "buy_price": 57.29,
+    "current_price": 54.07,
+    "return_pct": -5.62,
+    "days_held": 51,
+    "error": null
+  },
+  {
+    "stock": "TSLA",
+    "mentions": 1,
+    "buy_date": "2025-11-11",
+    "buy_price": 439.62,
+    "current_price": 389.37,
+    "return_pct": -11.43,
+    "days_held": 120,
+    "error": null
+  },
+  {
+    "stock": "TSM",
+    "mentions": 2,
+    "buy_date": "2026-03-01",
+    "buy_price": 368.07,
+    "current_price": 394.41,
+    "return_pct": 7.16,
+    "days_held": 46,
+    "error": null
+  },
+  {
+    "stock": "XE",
+    "mentions": 3,
+    "buy_date": "2026-04-27",
+    "buy_price": 35.98,
+    "current_price": 28.46,
+    "return_pct": -20.9,
+    "days_held": 7,
+    "error": null
+  },
+  {
+    "stock": "XPEV",
+    "mentions": 2,
+    "buy_date": "2025-11-11",
+    "buy_price": 28.07,
+    "current_price": 15.82,
+    "return_pct": -43.64,
+    "days_held": 120,
+    "error": null
+  },
+  {
+    "stock": "XYZ",
+    "mentions": 1,
+    "buy_date": "2026-02-27",
+    "buy_price": 63.7,
+    "current_price": 71.25,
+    "return_pct": 11.85,
+    "days_held": 47,
+    "error": null
+  }
+]
